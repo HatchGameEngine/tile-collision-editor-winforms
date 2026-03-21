@@ -81,15 +81,22 @@ namespace HatchTileCollisionEditor {
                 Flips[i] = 0;
         }
 
+        public void SetTileSize(int tileWidth, int tileHeight) {
+            TileWidth = tileWidth;
+            TileHeight = tileHeight;
+
+            AdjustControls();
+        }
+
         public void UpdateTilesheet(TexturedImage texturedImage, int tileWidth, int tileHeight, int tileSepX, int tileSepY) {
             Tilesheet = texturedImage;
-            tileWidth = 16;
-            tileHeight = 16;
             tileSepX = 0;
             tileSepY = 0;
 
             TileColumns = texturedImage.Width / tileWidth;
             TileRows = texturedImage.Height / tileHeight;
+
+            SetTileSize(tileWidth, tileHeight);
         }
 
         private void ResizeGraphicPanel(int width = 0, int height = 0) {
@@ -115,7 +122,9 @@ namespace HatchTileCollisionEditor {
             int panelTileWidth = TileWidth + BorderSize;
             int panelTileHeight = TileHeight + BorderSize;
             int panelTilesPerLine = (panelWidth - BorderSize) / panelTileWidth;
-            int panelTilesPerColumn = (panelHeight - BorderSize) / panelTileHeight;
+            if (panelTilesPerLine < 1) {
+                panelTilesPerLine = 1;
+            }
 
             if (TileCollisions == null)
                 return;
@@ -137,7 +146,10 @@ namespace HatchTileCollisionEditor {
                 graphicPanel.Height *= 2;
             graphicPanel.Render();
         }
-        public double GetZoom() {
+        public double GetZoomX() {
+            return TileScale;
+        }
+        public double GetZoomY() {
             return TileScale;
         }
         public Rectangle GetScreen() {
@@ -151,11 +163,14 @@ namespace HatchTileCollisionEditor {
             int panelTileWidth = TileWidth + BorderSize;
             int panelTileHeight = TileHeight + BorderSize;
             int panelTilesPerLine = (panelWidth - BorderSize) / panelTileWidth;
+            if (panelTilesPerLine < 1) {
+                panelTilesPerLine = 1;
+            }
 
             int tile_number = ((y / panelTileHeight / TileScale) * panelTilesPerLine) + (x / panelTileWidth / TileScale);
 
             int selectedTile = -1;
-            if (x / panelTileWidth / GetZoom() < panelTilesPerLine) {
+            if (x / panelTileWidth / GetZoomX() < panelTilesPerLine) {
                 selectedTile = tile_number;
             }
             if (selectedTile < 0) {
@@ -213,17 +228,20 @@ namespace HatchTileCollisionEditor {
             if (TileCollisions == null)
                 return;
 
-            int panelWidth = (int)(panel1.Width / GetZoom());
-            int panelHeight = (int)(panel1.Height / GetZoom());
+            int panelWidth = (int)(panel1.Width / GetZoomX());
+            int panelHeight = (int)(panel1.Height / GetZoomY());
 
             int panelTileWidth = TileWidth + BorderSize;
             int panelTileHeight = TileHeight + BorderSize;
             int panelTilesPerLine = (panelWidth - BorderSize) / panelTileWidth;
-            int panelTilesPerColumn = (panelHeight - BorderSize) / panelTileHeight;
+            if (panelTilesPerLine < 1) {
+                panelTilesPerLine = 1;
+            }
+
             int panelTileLineTotal = ((TileCollisions.Tiles.Count + panelTilesPerLine - 1) / panelTilesPerLine);
 
-            int scrollY = (int)(vScrollBar1.Value / GetZoom());
-            int scrollYend = (int)((vScrollBar1.Value + panel1.Height) / GetZoom());
+            int scrollY = (int)(vScrollBar1.Value / GetZoomY());
+            int scrollYend = (int)((vScrollBar1.Value + panel1.Height) / GetZoomY());
             
             int viewY = (scrollY / panelTileHeight) * panelTilesPerLine;
             int viewYend = (scrollYend / panelTileHeight + 1) * panelTilesPerLine;
@@ -237,8 +255,7 @@ namespace HatchTileCollisionEditor {
                     int _x = dst_x + BorderSize;
                     int _y = dst_y + BorderSize;
                     Color ah = mainForm.blackBG ? Color.Black : Color.White;
-                    int size = TileCollisions.TileSize;
-                    graphicPanel.DrawRectangle(_x, _y, _x + size, _y + size, ah);
+                    graphicPanel.DrawRectangle(_x, _y, _x + TileCollisions.TileWidth, _y + TileCollisions.TileHeight, ah);
                 }
 
                 if (Tilesheet != null && mainForm.viewTile) {
@@ -271,14 +288,15 @@ namespace HatchTileCollisionEditor {
                     int _y = dst_y + BorderSize;
 
                     Color ah = mainForm.blackBG ? Color.White : Color.Black;
-                    int size = TileCollisions.TileSize;
-                    for (int c = 0; c < size; c++) {
+                    int width = TileCollisions.TileWidth;
+                    int height = TileCollisions.TileHeight;
+                    for (int c = 0; c < width; c++) {
                         if (TileCollisions.Tiles[i].HasCollision[c]) {
                             int col = TileCollisions.Tiles[i].Collision[c];
                             if (TileCollisions.Tiles[i].IsCeiling)
                                 graphicPanel.DrawRectangle(_x + c, _y, _x + c + 1, _y + col, ah);
                             else
-                                graphicPanel.DrawRectangle(_x + c, _y + size - col, _x + c + 1, _y + size, ah);
+                                graphicPanel.DrawRectangle(_x + c, _y + height - col, _x + c + 1, _y + height, ah);
                         }
                     }
                 }
@@ -320,7 +338,8 @@ namespace HatchTileCollisionEditor {
                 Color colorOuter = Color.FromArgb(0xC0, 0x00, 0x00, 0x00);
                 int indexStart = Math.Min(HighlightStart, HighlightEnd);
                 int indexEnd = Math.Max(HighlightStart, HighlightEnd);
-                int s = TileWidth + BorderSize * 2;
+                int w = TileWidth + BorderSize * 2;
+                int h = TileHeight + BorderSize * 2;
 
                 // 1: top-left
                 // 2: top
@@ -366,23 +385,23 @@ namespace HatchTileCollisionEditor {
 
                     // Top
                     if ((bitFlag & 0b00000010) == 0) {
-                        DrawLineRight(x + 2, y - 1, s - 4, colorInner);
-                        DrawLineRight(x + 2, y - 2, s - 4, colorOuter);
+                        DrawLineRight(x + 2, y - 1, w - 4, colorInner);
+                        DrawLineRight(x + 2, y - 2, w - 4, colorOuter);
                     }
                     // Left
                     if ((bitFlag & 0b00001000) == 0) {
-                        DrawLineDown(x - 1, y + 2, s - 4, colorInner);
-                        DrawLineDown(x - 2, y + 2, s - 4, colorOuter);
+                        DrawLineDown(x - 1, y + 2, h - 4, colorInner);
+                        DrawLineDown(x - 2, y + 2, h - 4, colorOuter);
                     }
                     // Right
                     if ((bitFlag & 0b00010000) == 0) {
-                        DrawLineDown(x + panelTileWidth + 1, y + 2, s - 4, colorInner);
-                        DrawLineDown(x + panelTileWidth + 2, y + 2, s - 4, colorOuter);
+                        DrawLineDown(x + panelTileWidth + 1, y + 2, h - 4, colorInner);
+                        DrawLineDown(x + panelTileWidth + 2, y + 2, h - 4, colorOuter);
                     }
                     // Bottom
                     if ((bitFlag & 0b01000000) == 0) {
-                        DrawLineRight(x + 2, y + panelTileHeight + 1, s - 4, colorInner);
-                        DrawLineRight(x + 2, y + panelTileHeight + 2, s - 4, colorOuter);
+                        DrawLineRight(x + 2, y + panelTileHeight + 1, w - 4, colorInner);
+                        DrawLineRight(x + 2, y + panelTileHeight + 2, w - 4, colorOuter);
                     }
 
                     // Draw top-left corner
@@ -481,13 +500,16 @@ namespace HatchTileCollisionEditor {
             
         }
         private bool isWithinHighlight(int x, int y) {
-            int panelWidth = (int)(panel1.Width / GetZoom());
-            int panelHeight = (int)(panel1.Height / GetZoom());
+            int panelWidth = (int)(panel1.Width / GetZoomX());
+            int panelHeight = (int)(panel1.Height / GetZoomY());
 
             int panelTileWidth = TileWidth + BorderSize;
             int panelTileHeight = TileHeight + BorderSize;
             int panelTilesPerLine = (panelWidth - BorderSize) / panelTileWidth;
-            int panelTilesPerColumn = (panelHeight - BorderSize) / panelTileHeight;
+            if (panelTilesPerLine < 1) {
+                panelTilesPerLine = 1;
+            }
+
             int panelTileLineTotal = ((TileCollisions.Tiles.Count + panelTilesPerLine - 1) / panelTilesPerLine);
 
             if (x < 0)
@@ -564,7 +586,9 @@ namespace HatchTileCollisionEditor {
                         int indexCount = indexEnd - indexStart + 1;
                         using (MemoryStream stream = new MemoryStream()) {
                             using (BinaryWriter writer = new BinaryWriter(stream)) {
-                                writer.Write(0xCAFEBEEF);
+                                writer.Write(0xBEEFCAFE);
+                                writer.Write((int)(TileCollisions.TileWidth));
+                                writer.Write((int)(TileCollisions.TileHeight));
                                 writer.Write(indexCount);
                                 for (int i = indexStart; i <= indexEnd && i < TileCollisions.Tiles.Count; i++)
                                     TileCollisions.WriteTile(writer, TileCollisions.Tiles[i]);
@@ -585,7 +609,9 @@ namespace HatchTileCollisionEditor {
                         int indexCount = indexEnd - indexStart + 1;
                         using (MemoryStream stream = new MemoryStream()) {
                             using (BinaryWriter writer = new BinaryWriter(stream)) {
-                                writer.Write(0xCAFEBEEF);
+                                writer.Write(0xBEEFCAFE);
+                                writer.Write((int)(TileCollisions.TileWidth));
+                                writer.Write((int)(TileCollisions.TileHeight));
                                 writer.Write(indexCount);
                                 for (int i = indexStart; i <= indexEnd && i < TileCollisions.Tiles.Count; i++)
                                     TileCollisions.WriteTile(writer, TileCollisions.Tiles[i]);
@@ -598,7 +624,7 @@ namespace HatchTileCollisionEditor {
                         }
 
                         for (int i = indexStart; i <= indexEnd && i < TileCollisions.Tiles.Count; i++) {
-                            TileCollisions.Tiles[i] = new HatchTileCollision.TileCol(TileCollisions.TileSize);
+                            TileCollisions.Tiles[i] = new HatchTileCollision.TileCol(TileCollisions.TileWidth);
                         }
                         graphicPanel.Render();
                     }
@@ -609,7 +635,13 @@ namespace HatchTileCollisionEditor {
                         IDataObject data = Clipboard.GetDataObject();
                         using (MemoryStream stream = new MemoryStream((byte[])data.GetData(typeof(byte[])))) {
                             using (BinaryReader reader = new BinaryReader(stream)) {
-                                if (reader.ReadUInt32() != 0xCAFEBEEF)
+                                if (reader.ReadUInt32() != 0xBEEFCAFE)
+                                    return;
+
+                                if (reader.ReadInt32() != TileCollisions.TileWidth)
+                                    return;
+
+                                if (reader.ReadInt32() != TileCollisions.TileHeight)
                                     return;
 
                                 int indexStart = SelectedTile;
