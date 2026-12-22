@@ -272,7 +272,8 @@ namespace HatchTileCollisionEditor {
 
             try {
                 Rectangle screen = _parent.GetScreen();
-                double zoom = _parent.GetZoom();
+                double zoomX = _parent.GetZoomX();
+                double zoomY = _parent.GetZoomY();
 
                 //Clear the backbuffer
                 _device.Clear(ClearFlags.Target, new SharpDX.Color(_deviceBackColor.R, _deviceBackColor.B, _deviceBackColor.G, _deviceBackColor.A), 1.0f, 0);
@@ -280,10 +281,10 @@ namespace HatchTileCollisionEditor {
                 //Begin the scene
                 _device.BeginScene();
 
-                sprite.Transform = Matrix.Scaling((float)zoom, (float)zoom, 1f);
+                sprite.Transform = Matrix.Scaling((float)zoomX, (float)zoomY, 1f);
 
                 sprite2.Begin(SpriteFlags.AlphaBlend);
-                if (zoom > 1) {
+                if (zoomX > 1 || zoomY > 1) {
                     // If zoomin, just do near-neighbor scaling
                     _device.SetSamplerState(0, SamplerState.MinFilter, TextureFilter.None);
                     _device.SetSamplerState(0, SamplerState.MagFilter, TextureFilter.None);
@@ -388,29 +389,31 @@ namespace HatchTileCollisionEditor {
 
         public Rectangle GetScreen() {
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
-            if (zoom == 1.0)
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
+            if (zoomX == 1.0 && zoomY == 1.0)
                 return screen;
             else
-                return new Rectangle((int)Math.Floor(screen.X / zoom),
-                    (int)Math.Floor(screen.Y / zoom),
-                    (int)Math.Ceiling(screen.Width / zoom),
-                    (int)Math.Ceiling(screen.Height / zoom));
+                return new Rectangle((int)Math.Floor(screen.X / zoomX),
+                    (int)Math.Floor(screen.Y / zoomY),
+                    (int)Math.Ceiling(screen.Width / zoomX),
+                    (int)Math.Ceiling(screen.Height / zoomY));
         }
 
         public bool IsObjectOnScreen(int x, int y, int width, int height) {
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
-            if (zoom == 1.0)
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
+            if (zoomX == 1.0 && zoomY == 1.0)
                 return !(x > screen.X + screen.Width
                 || x + width < screen.X
                 || y > screen.Y + screen.Height
                 || y + height < screen.Y);
             else
-                return !(x * zoom > screen.X + screen.Width
-                || (x + width) * zoom < screen.X
-                || y * zoom > screen.Y + screen.Height
-                || (y + height) * zoom < screen.Y);
+                return !(x * zoomX > screen.X + screen.Width
+                || (x + width) * zoomX < screen.X
+                || y * zoomY > screen.Y + screen.Height
+                || (y + height) * zoomY < screen.Y);
         }
 
         private void DrawTexture(Texture image, Rectangle srcRect, Vector3 center, Vector3 position, Color color) {
@@ -425,19 +428,21 @@ namespace HatchTileCollisionEditor {
             if (!IsObjectOnScreen(x, y, width, height)) return;
 
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
-            DrawTexture(image, new Rectangle(0, 0, width, height), new Vector3(), new Vector3(x - (int)(screen.X / zoom), y - (int)(screen.Y / zoom), 0), (selected) ? Color.BlueViolet : Color.FromArgb(transparency, Color.White));
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
+            DrawTexture(image, new Rectangle(0, 0, width, height), new Vector3(), new Vector3(x - (int)(screen.X / zoomX), y - (int)(screen.Y / zoomY), 0), (selected) ? Color.BlueViolet : Color.FromArgb(transparency, Color.White));
         }
 
         public void DrawBitmap(Texture image, int x, int y, Rectangle size, bool selected, int transparency) {
             if (!IsObjectOnScreen(x, y, size.Width, size.Height)) return;
 
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
-            if (zoom == 1.0)
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
+            if (zoomX == 1.0 && zoomY == 1.0)
                 DrawTexture(image, size, new Vector3(), new Vector3(x - screen.X, y - screen.Y, 0), (selected) ? Color.BlueViolet : ColorsCaching.Get(transparency));
             else
-                DrawTexture(image, size, new Vector3(), new Vector3(x - (int)(screen.X / zoom), y - (int)(screen.Y / zoom), 0), (selected) ? Color.BlueViolet : ColorsCaching.Get(transparency));
+                DrawTexture(image, size, new Vector3(), new Vector3(x - (int)(screen.X / zoomX), y - (int)(screen.Y / zoomY), 0), (selected) ? Color.BlueViolet : ColorsCaching.Get(transparency));
         }
 
         public void DrawCircle(int x, int y, Color color) {
@@ -445,8 +450,9 @@ namespace HatchTileCollisionEditor {
             //tcircle = new Texture(_device, tcircleb, Usage.Dynamic, Pool.Default);
 
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
-            DrawTexture(tcircle, new Rectangle(0, 0, 9, 9), new Vector3(0, 0, 0), new Vector3(x - 4 - (int)(screen.X / zoom), y - 4 - (int)(screen.Y / zoom), 0), color);
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
+            DrawTexture(tcircle, new Rectangle(0, 0, 9, 9), new Vector3(0, 0, 0), new Vector3(x - 4 - (int)(screen.X / zoomX), y - 4 - (int)(screen.Y / zoomY), 0), color);
         }
 
         public void DrawEmptyCircle(int x, int y, Color color) {
@@ -454,34 +460,37 @@ namespace HatchTileCollisionEditor {
             //tecircle = new Texture(_device, tecircleb, Usage.Dynamic, Pool.Default);
 
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
-            DrawTexture(tecircle, new Rectangle(0, 0, 14, 14), new Vector3(0, 0, 0), new Vector3(x - 6 - (int)(screen.X / zoom), y - 6 - (int)(screen.Y / zoom), 0), color);
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
+            DrawTexture(tecircle, new Rectangle(0, 0, 14, 14), new Vector3(0, 0, 0), new Vector3(x - 6 - (int)(screen.X / zoomX), y - 6 - (int)(screen.Y / zoomY), 0), color);
         }
 
         public void DrawLine(int X1, int Y1, int X2, int Y2, Color color) {
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
             int width = Math.Abs(X2 - X1);
             int height = Math.Abs(Y2 - Y1);
             int x = Math.Min(X1, X2);
             int y = Math.Min(Y1, Y2);
-            int pixel_width = Math.Max((int)zoom, 1);
+            int pixelWidthX = Math.Max((int)zoomX, 1);
+            int pixelWidthY = Math.Max((int)zoomY, 1);
 
             if (!IsObjectOnScreen(x, y, width, height)) return;
             //tx = new Texture(_device, txb, Usage.Dynamic, Pool.Default);
 
             sprite.Transform = Matrix.Scaling(1f, 1f, 1f);
             if (width == 0 || height == 0) {
-                if (width == 0) width = pixel_width;
-                else width = (int)(width * zoom);
-                if (height == 0) height = pixel_width;
-                else height = (int)(height * zoom);
-                DrawTexture(tx, new Rectangle(0, 0, width, height), new Vector3(0, 0, 0), new Vector3((int)((x - (int)(screen.X / zoom)) * zoom), (int)((y - (int)(screen.Y / zoom)) * zoom), 0), color);
+                if (width == 0) width = pixelWidthX;
+                else width = (int)(width * zoomX);
+                if (height == 0) height = pixelWidthY;
+                else height = (int)(height * zoomY);
+                DrawTexture(tx, new Rectangle(0, 0, width, height), new Vector3(0, 0, 0), new Vector3((int)((x - (int)(screen.X / zoomX)) * zoomX), (int)((y - (int)(screen.Y / zoomY)) * zoomY), 0), color);
             }
             else {
                 DrawLinePBP(X1, Y1, X2, Y2, color);
             }
-            sprite.Transform = Matrix.Scaling((float)zoom, (float)zoom, 1f);
+            sprite.Transform = Matrix.Scaling((float)zoomX, (float)zoomY, 1f);
         }
 
         public void DrawArrow(int x0, int y0, int x1, int y1, Color color) {
@@ -500,9 +509,11 @@ namespace HatchTileCollisionEditor {
         }
         void DrawLinePBP(int x0, int y0, int x1, int y1, Color color) {
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
             int dx, dy, inx, iny, e;
-            int pixel_width = (int)Math.Ceiling(zoom);
+            int pixelWidthX = Math.Max((int)zoomX, 1);
+            int pixelWidthY = Math.Max((int)zoomY, 1);
 
             dx = x1 - x0;
             dy = y1 - y0;
@@ -517,7 +528,7 @@ namespace HatchTileCollisionEditor {
                 e = dy - dx;
                 dx <<= 1;
                 while (x0 != x1) {
-                    DrawTexture(tx, new Rectangle(0, 0, pixel_width, pixel_width), new Vector3(0, 0, 0), new Vector3((int)((x0 - (int)(screen.X / zoom)) * zoom), (int)((y0 - (int)(screen.Y / zoom)) * zoom), 0), color);
+                    DrawTexture(tx, new Rectangle(0, 0, pixelWidthX, pixelWidthY), new Vector3(0, 0, 0), new Vector3((int)((x0 - (int)(screen.X / zoomX)) * zoomX), (int)((y0 - (int)(screen.Y / zoomY)) * zoomY), 0), color);
                     if (e >= 0) {
                         y0 += iny;
                         e -= dx;
@@ -530,7 +541,7 @@ namespace HatchTileCollisionEditor {
                 e = dx - dy;
                 dy <<= 1;
                 while (y0 != y1) {
-                    DrawTexture(tx, new Rectangle(0, 0, pixel_width, pixel_width), new Vector3(0, 0, 0), new Vector3((int)((x0 - (int)(screen.X / zoom)) * zoom), (int)((y0 - (int)(screen.Y / zoom)) * zoom), 0), color);
+                    DrawTexture(tx, new Rectangle(0, 0, pixelWidthX, pixelWidthY), new Vector3(0, 0, 0), new Vector3((int)((x0 - (int)(screen.X / zoomX)) * zoomX), (int)((y0 - (int)(screen.Y / zoomY)) * zoomY), 0), color);
                     if (e >= 0) {
                         x0 += inx;
                         e -= dy;
@@ -538,39 +549,42 @@ namespace HatchTileCollisionEditor {
                     e += dx; y0 += iny;
                 }
             }
-            DrawTexture(tx, new Rectangle(0, 0, pixel_width, pixel_width), new Vector3(0, 0, 0), new Vector3((int)((x0 - (int)(screen.X / zoom)) * zoom), (int)((y0 - (int)(screen.Y / zoom)) * zoom), 0), color);
+            DrawTexture(tx, new Rectangle(0, 0, pixelWidthX, pixelWidthY), new Vector3(0, 0, 0), new Vector3((int)((x0 - (int)(screen.X / zoomX)) * zoomX), (int)((y0 - (int)(screen.Y / zoomY)) * zoomY), 0), color);
         }
 
         public void DrawRectangle(int x1, int y1, int x2, int y2, Color color) {
             if (!IsObjectOnScreen(x1, y1, x2 - x1, y2 - y1)) return;
 
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
             //tx = new Texture(_device, txb, Usage.Dynamic, Pool.Default);
 
-            DrawTexture(tx, new Rectangle(0, 0, x2 - x1, y2 - y1), new Vector3(0, 0, 0), new Vector3(x1 - (int)(screen.X / zoom), y1 - (int)(screen.Y / zoom), 0), color);
+            DrawTexture(tx, new Rectangle(0, 0, x2 - x1, y2 - y1), new Vector3(0, 0, 0), new Vector3(x1 - (int)(screen.X / zoomX), y1 - (int)(screen.Y / zoomY), 0), color);
         }
         public void DrawText(string text, int x, int y, int width, Color color, bool bold) {
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
             if (width >= 30) {
-                ((bold) ? fontBold : font).DrawText(sprite, text, new SharpDX.Rectangle(x - (int)(screen.X / zoom), y - (int)(screen.Y / zoom), width, 1000), FontDrawFlags.WordBreak, new SharpDX.Color(color.R, color.G, color.B, color.A));
+                ((bold) ? fontBold : font).DrawText(sprite, text, new SharpDX.Rectangle(x - (int)(screen.X / zoomX), y - (int)(screen.Y / zoomY), width, 1000), FontDrawFlags.WordBreak, new SharpDX.Color(color.R, color.G, color.B, color.A));
             }
             else {
-                ((bold) ? fontBold : font).DrawText(sprite, text, x - (int)(screen.X / zoom), y - (int)(screen.Y / zoom), new SharpDX.Color(color.R, color.G, color.B, color.A));
+                ((bold) ? fontBold : font).DrawText(sprite, text, x - (int)(screen.X / zoomX), y - (int)(screen.Y / zoomY), new SharpDX.Color(color.R, color.G, color.B, color.A));
             }
         }
         public void DrawTextSmall(string text, int x, int y, int width, Color color, bool bold) {
             Rectangle screen = _parent.GetScreen();
-            double zoom = _parent.GetZoom();
-            sprite.Transform = Matrix.Scaling((float)zoom / 4, (float)zoom / 4, 1f);
+            double zoomX = _parent.GetZoomX();
+            double zoomY = _parent.GetZoomY();
+            sprite.Transform = Matrix.Scaling((float)zoomX / 4, (float)zoomY / 4, 1f);
             if (width >= 10) {
-                ((bold) ? fontBold : font).DrawText(sprite, text, new SharpDX.Rectangle((x - (int)(screen.X / zoom)) * 4, (y - (int)(screen.Y / zoom)) * 4, width * 4, 1000), FontDrawFlags.WordBreak, new SharpDX.Color(color.R, color.G, color.B, color.A));
+                ((bold) ? fontBold : font).DrawText(sprite, text, new SharpDX.Rectangle((x - (int)(screen.X / zoomX)) * 4, (y - (int)(screen.Y / zoomY)) * 4, width * 4, 1000), FontDrawFlags.WordBreak, new SharpDX.Color(color.R, color.G, color.B, color.A));
             }
             else {
-                ((bold) ? fontBold : font).DrawText(sprite, text, (x - (int)(screen.X / zoom)) * 4, (y - (int)(screen.Y / zoom)) * 4, new SharpDX.Color(color.R, color.G, color.B, color.A));
+                ((bold) ? fontBold : font).DrawText(sprite, text, (x - (int)(screen.X / zoomX)) * 4, (y - (int)(screen.Y / zoomY)) * 4, new SharpDX.Color(color.R, color.G, color.B, color.A));
             }
-            sprite.Transform = Matrix.Scaling((float)zoom, (float)zoom, 1f);
+            sprite.Transform = Matrix.Scaling((float)zoomX, (float)zoomY, 1f);
         }
         public void Draw2DCursor(int x, int y) {
             //hvcursor = new Texture(_device, hvcursorb, Usage.Dynamic, Pool.Default);

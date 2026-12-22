@@ -9,6 +9,7 @@ namespace HatchTileCollisionEditor {
         void DisposeTextures();
 
         Rectangle GetScreen();
-        double GetZoom();
+        double GetZoomX();
+        double GetZoomY();
     }
 }

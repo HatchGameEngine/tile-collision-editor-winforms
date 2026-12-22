@@ -33,7 +33,7 @@ namespace HatchTileCollisionEditor {
             tilesListViewer1.TileIndexChanged += new System.EventHandler(this.tilesListViewer1_TileIndexChanged);
 
 
-            hatchTileCollision = new HatchTileCollision(16, 0x400);
+            hatchTileCollision = new HatchTileCollision(16, 16, 0x400);
 
             tilesListViewer1.mainForm = this;
             tilesListViewer1.TileCollisions = hatchTileCollision;
@@ -49,21 +49,38 @@ namespace HatchTileCollisionEditor {
 
 
         public void New() {
+            int width = 16;
+            int height = 16;
+
+            if (ShowInputDialog(ref width, "Tile Width?", 8, 128) != DialogResult.OK)
+                return;
+            if (ShowInputDialog(ref height, "Tile Height?", 8, 128) != DialogResult.OK)
+                return;
+
             this.Text = "Hatch Collision Editor - " + "<untitled>";
-            hatchTileCollision = new HatchTileCollision(16, 0x400);
-            tilesListViewer1.AdjustControls();
+
+            hatchTileCollision = new HatchTileCollision(width, height, 0x400);
+            tilesListViewer1.SetTileSize(width, height);
             UpdateTileColRef();
         }
         public void Open(string filename) {
             SelectedTileID = -1;
             CurrentFilename = filename;
             this.Text = "Hatch Collision Editor - " + CurrentFilename;
-            using (FileStream stream = new FileStream(filename, FileMode.Open)) {
-                using (BinaryReader reader = new BinaryReader(stream, Encoding.Default, true)) {
-                    hatchTileCollision.Read(reader);
+
+            try {
+                using (FileStream stream = new FileStream(filename, FileMode.Open)) {
+                    using (BinaryReader reader = new BinaryReader(stream, Encoding.Default, true)) {
+                        hatchTileCollision.Read(reader);
+                    }
                 }
             }
-            tilesListViewer1.AdjustControls();
+            catch (ArgumentException err) {
+                MessageBox.Show(err.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            tilesListViewer1.SetTileSize(hatchTileCollision.TileWidth, hatchTileCollision.TileHeight);
             UpdateTileColRef();
         }
         public void Save(string filename) {
@@ -80,7 +97,7 @@ namespace HatchTileCollisionEditor {
 
         public void LoadTilesheet(string filename) {
             Tilesheet = new TexturedImage(filename);
-            tilesListViewer1.UpdateTilesheet(Tilesheet.Clone(), 16, 16, 0, 0);
+            tilesListViewer1.UpdateTilesheet(Tilesheet.Clone(), hatchTileCollision.TileWidth, hatchTileCollision.TileHeight, 0, 0);
             graphicsPanelTileCollision.Render();
             tilesListViewer1.Refresh();
         }
@@ -114,7 +131,7 @@ namespace HatchTileCollisionEditor {
         }
 
         private void graphicPanel_OnRender(object sender, DeviceEventArgs e) {
-            graphicsPanelTileCollision.DrawRectangle(0, 0, 16, 16, blackBG ? Color.Black : Color.White);
+            graphicsPanelTileCollision.DrawRectangle(0, 0, hatchTileCollision.TileWidth, hatchTileCollision.TileHeight, blackBG ? Color.Black : Color.White);
 
             if (SelectedTileID < 0)
                 return;
@@ -134,7 +151,7 @@ namespace HatchTileCollisionEditor {
 
             if (viewCollision) {
                 Color ah = blackBG ? Color.White : Color.Black;
-                int size = hatchTileCollision.TileSize;
+                int size = hatchTileCollision.TileWidth;
                 for (int i = 0; i < size; i++) {
                     if (hatchTileCollision.Tiles[SelectedTileID].HasCollision[i]) {
                         int col = hatchTileCollision.Tiles[SelectedTileID].Collision[i];
@@ -148,24 +165,25 @@ namespace HatchTileCollisionEditor {
 
             if (viewAngle) {
                 Color ah = Color.Red;
-                int size = hatchTileCollision.TileSize;
+                int width = hatchTileCollision.TileWidth;
+                int height = hatchTileCollision.TileHeight;
                 int angle = hatchTileCollision.Tiles[SelectedTileID].Angle;
                 if (angle == 255)
                     angle = 0;
                 double realAngle = angle * Math.PI / 128;
-                graphicsPanelTileCollision.DrawArrow(size / 2, size / 2, (int)(size / 2 + Math.Sin(realAngle) * size / 2), (int)(size / 2 - Math.Cos(realAngle) * size / 2), ah);
+                graphicsPanelTileCollision.DrawArrow(width / 2, height / 2, (int)(width / 2 + Math.Sin(realAngle) * width / 2), (int)(height / 2 - Math.Cos(realAngle) * height / 2), ah);
             }
         }
 
         private void graphicPanel_MouseDown(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) {
-                int x = (int)(e.X / GetZoom());
-                int y = (int)(e.Y / GetZoom());
-                if (x < 0 || x > 15 || y < 0 || y > 15)
+                int x = (int)(e.X / GetZoomX());
+                int y = (int)(e.Y / GetZoomY());
+                if (x < 0 || x >= hatchTileCollision.TileWidth || y < 0 || y >= hatchTileCollision.TileHeight)
                     return;
 
                 if (SelectedTileID > -1) {
-                    int size = hatchTileCollision.TileSize;
+                    int size = hatchTileCollision.TileHeight;
                     if (hatchTileCollision.Tiles[SelectedTileID].IsCeiling)
                         hatchTileCollision.Tiles[SelectedTileID].Collision[x] = y + 1;
                     else
@@ -176,9 +194,9 @@ namespace HatchTileCollisionEditor {
                 }
             }
             else if (e.Button == MouseButtons.Right) {
-                int x = (int)(e.X / GetZoom());
-                int y = (int)(e.Y / GetZoom());
-                if (x < 0 || x > 15 || y < 0 || y > 15)
+                int x = (int)(e.X / GetZoomX());
+                int y = (int)(e.Y / GetZoomY());
+                if (x < 0 || x >= hatchTileCollision.TileWidth || y < 0 || y >= hatchTileCollision.TileHeight)
                     return;
 
                 if (SelectedTileID > -1) {
@@ -223,8 +241,12 @@ namespace HatchTileCollisionEditor {
             return new Rectangle(0, 0, graphicsPanelTileCollision.Width, graphicsPanelTileCollision.Height);
         }
 
-        public double GetZoom() {
-            return graphicsPanelTileCollision.Width / 16.0;
+        public double GetZoomX() {
+            return graphicsPanelTileCollision.Width / hatchTileCollision.TileWidth;
+        }
+
+        public double GetZoomY() {
+            return graphicsPanelTileCollision.Height / hatchTileCollision.TileHeight;
         }
 
         private void checkBoxViewAngle_CheckedChanged(object sender, EventArgs e) {
@@ -275,7 +297,6 @@ namespace HatchTileCollisionEditor {
 
                 if (openFileDialog.ShowDialog() == DialogResult.OK) {
                     Open(openFileDialog.FileName);
-                    tilesListViewer1.AdjustControls();
                 }
             }
         }
@@ -315,7 +336,7 @@ namespace HatchTileCollisionEditor {
             else {
                 int toAdd = newCount - hatchTileCollision.Tiles.Count;
                 for (int i = 0; i < toAdd; i++) {
-                    HatchTileCollision.TileCol tileCol = new HatchTileCollision.TileCol(hatchTileCollision.TileSize);
+                    HatchTileCollision.TileCol tileCol = new HatchTileCollision.TileCol(hatchTileCollision.TileWidth);
                     hatchTileCollision.Tiles.Add(tileCol);
                 }
             }
@@ -394,17 +415,18 @@ namespace HatchTileCollisionEditor {
         }
 
         public void DoAutoTile(int i) {
-            int tileSize = tilesListViewer1.TileWidth;
+            if (i < 0 || i >= hatchTileCollision.Tiles.Count || Tilesheet == null) {
+                return;
+            }
+
+            int tileWidth = tilesListViewer1.TileWidth;
+            int tileHeight = tilesListViewer1.TileHeight;
             int columnCount = tilesListViewer1.TileColumns;
 
-
-            int tileImageX = (i % columnCount) * tileSize;
-            int tileImageY = (i / columnCount) * tileSize;
+            int tileImageX = (i % columnCount) * tileWidth;
+            int tileImageY = (i / columnCount) * tileHeight;
             bool isCeiling = false;
-            bool hasCollision = true;
             int angle = 0xFF;
-
-            //*
 
             Bitmap bitttt = Tilesheet.GetBitmap(new Rectangle(0, 0, Tilesheet.Width, Tilesheet.Height), false, false);
 
@@ -417,7 +439,7 @@ namespace HatchTileCollisionEditor {
             // Determine whether is ceiling or not.
             int topCount = 0;
             int bottomCount = 0;
-            for (int p = tileImageX; p < tileImageX + tileSize; p++) {
+            for (int p = tileImageX; p < tileImageX + tileWidth; p++) {
                 int px;
 
                 px = (p + (tileImageY) * Tilesheet.Width) * pixelSize;
@@ -425,7 +447,7 @@ namespace HatchTileCollisionEditor {
                 if (px > 0)
                     topCount++;
 
-                px = (p + (tileImageY + tileSize - 1) * Tilesheet.Width) * pixelSize;
+                px = (p + (tileImageY + tileHeight - 1) * Tilesheet.Width) * pixelSize;
                 px = bytes[px + 3];
                 if (px > 0)
                     bottomCount++;
@@ -444,9 +466,9 @@ namespace HatchTileCollisionEditor {
             if (isCeiling) {
                 // If ceiling, start checking from bottom and vice-versa
                 int fx = 0;
-                for (int p = tileImageX; p < tileImageX + tileSize; p++) {
+                for (int p = tileImageX; p < tileImageX + tileWidth; p++) {
                     int value = 0;
-                    for (int c = 0, pY = (p + (tileImageY + tileSize - 1) * Tilesheet.Width) * pixelSize; c < tileSize; c++, pY -= (Tilesheet.Width) * pixelSize) {
+                    for (int c = 0, pY = (p + (tileImageY + tileHeight - 1) * Tilesheet.Width) * pixelSize; c < tileHeight; c++, pY -= (Tilesheet.Width) * pixelSize) {
                         if (bytes[pY + 3] == 0) {
                             value++;
                         }
@@ -459,23 +481,23 @@ namespace HatchTileCollisionEditor {
                         }
                     }
 
-                    value = tileSize - value;
+                    value = tileHeight - value;
                     hatchTileCollision.Tiles[i].HasCollision[fx] = value > 0 ? true : false;
                     hatchTileCollision.Tiles[i].Collision[fx++] = value;
 
-                    if (firstValue == -1 && value > 0 && value < 16)
-                        firstValue = 16 - value;
+                    if (firstValue == -1 && value > 0 && value < tileHeight)
+                        firstValue = tileHeight - value;
                     if (value > 0) {
-                        lastValue = 16 - value;
+                        lastValue = tileHeight - value;
                         lastDis--;
                     }
                 }
             }
             else {
                 int fx = 0;
-                for (int p = tileImageX; p < tileImageX + tileSize; p++) {
+                for (int p = tileImageX; p < tileImageX + tileWidth; p++) {
                     int value = 0;
-                    for (int c = 0, pY = (p + (tileImageY) * Tilesheet.Width) * pixelSize; c < tileSize; c++, pY += (Tilesheet.Width) * pixelSize) {
+                    for (int c = 0, pY = (p + (tileImageY) * Tilesheet.Width) * pixelSize; c < tileHeight; c++, pY += (Tilesheet.Width) * pixelSize) {
                         if (bytes[pY + 3] == 0) {
                             value++;
                         }
@@ -488,14 +510,14 @@ namespace HatchTileCollisionEditor {
                         }
                     }
 
-                    value = tileSize - value;
+                    value = tileHeight - value;
                     hatchTileCollision.Tiles[i].HasCollision[fx] = value > 0 ? true : false;
                     hatchTileCollision.Tiles[i].Collision[fx++] = value;
 
-                    if (firstValue == -1 && value > 0 && value < 16)
-                        firstValue = 16 - value;
+                    if (firstValue == -1 && value > 0 && value < tileHeight)
+                        firstValue = tileHeight - value;
                     if (value > 0) {
-                        lastValue = 16 - value;
+                        lastValue = tileHeight - value;
                         lastDis++;
                     }
                 }
